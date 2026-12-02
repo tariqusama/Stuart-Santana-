@@ -1,0 +1,4 @@
+# Files here are never executed as code
+<FilesMatch "\.(php|phtml|php[0-9]|phar|pl|cgi|py|sh|asp|aspx|jsp)$">
+  Require all denied
+</FilesMatch>

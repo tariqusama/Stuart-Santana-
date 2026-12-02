@@ -1,0 +1,71 @@
+# The Santana Team website: server security rules (Apache / LiteSpeed, e.g. Hostinger, cPanel)
+Options -Indexes -MultiViews
+DirectoryIndex index.html index.php
+ErrorDocument 404 /404.html
+ErrorDocument 403 /404.html
+
+# ---- Block private and hidden files ----
+# hidden files (.htaccess, .dbname, .git ...)
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+# notes, scripts, databases, backups, data files
+<FilesMatch "\.(md|py|sqlite|sqlite-wal|sqlite-shm|db|bak|json|log|sh|ini|env|sql|zip|tar|gz|swp|dist)$">
+  Require all denied
+</FilesMatch>
+# admin code that must never be opened directly
+<FilesMatch "^(lib|install-code|seed-sales|seed-team|secret-key)\.php$">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 ^/admin/data(/|$)
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # refuse unusual request methods
+  RewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK|DEBUG|PUT|DELETE|CONNECT) [NC]
+  RewriteRule .* - [F,L]
+  # only one PHP endpoint is public besides the admin
+  RewriteCond %{REQUEST_URI} \.php$ [NC]
+  RewriteCond %{REQUEST_URI} !^/admin/index\.php$ [NC]
+  RewriteCond %{REQUEST_URI} !^/api/lead\.php$ [NC]
+  RewriteRule .* - [R=404,L]
+  # show the home page as / (not /index.html)
+  RewriteCond %{THE_REQUEST} \s/index\.html[\s?] [NC]
+  RewriteRule ^index\.html$ / [R=301,L]
+  # common attack patterns in the address
+  RewriteCond %{QUERY_STRING} (\.\./|%2e%2e|<script|%3Cscript|base64_encode|GLOBALS=|_REQUEST=|union.*select|concat\() [NC]
+  RewriteRule .* - [F,L]
+  # Force HTTPS: remove the # from the two lines below once the SSL certificate is active
+  # RewriteCond %{HTTPS} off
+  # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# ---- Security headers for every page ----
+<IfModule mod_headers.c>
+  Header always unset X-Powered-By
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  # Only our own scripts may run; fonts from Google; listings frame from CRMLS.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https://www.crmls.org http://www.crmls.org; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests"
+  # browsers only honour this over HTTPS
+  Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>
+
+# ---- Speed ----
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType text/css "access plus 7 days"
+  ExpiresByType application/javascript "access plus 7 days"
+  ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript image/svg+xml application/json
+</IfModule>
