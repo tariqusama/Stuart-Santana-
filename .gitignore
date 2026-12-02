@@ -1,0 +1,8 @@
+/admin/install-code.php
+/admin/secret-key.php
+/admin/data/.dbname
+/admin/data/*.sqlite*
+/admin/data/*.db
+.env
+.env.*
+!.env.example

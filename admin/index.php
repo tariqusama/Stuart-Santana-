@@ -21,10 +21,12 @@ function go(string $to): void {
 if (!is_installed()) {
     $err = '';
     if ($post) {
-        $code = is_file(__DIR__ . '/install-code.php') ? (string)(include __DIR__ . '/install-code.php') : bin2hex(random_bytes(16));
+        $code = getenv('SANTANA_INSTALL_CODE');
+        if ($code === false && is_file(__DIR__ . '/install-code.php')) $code = include __DIR__ . '/install-code.php';
         $email = clean_line($_POST['email'] ?? '', 160);
         $pass = (string)($_POST['pass'] ?? '');
-        if (!rate_ok('setup', 8, 900)) $err = 'Too many attempts. Wait 15 minutes.';
+        if (!is_string($code) || $code === '') $err = 'Admin setup is disabled. Configure SANTANA_INSTALL_CODE on the server or add a private admin/install-code.php file.';
+        elseif (!rate_ok('setup', 8, 900)) $err = 'Too many attempts. Wait 15 minutes.';
         elseif (!hash_equals(strtoupper($code), strtoupper(trim((string)($_POST['code'] ?? ''))))) $err = 'The install code is not correct.';
         elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) $err = 'Enter a valid email address.';
         elseif ($e = weak_password($pass, $email)) $err = $e;
@@ -55,7 +57,7 @@ if (!is_installed()) {
         }
     }
     page_start('Set up', null);
-    echo '<div class="auth"><h1>Set up your admin</h1><p>Create the login for the Santana Team website. You need the one-time install code from the setup instructions.</p>';
+    echo '<div class="auth"><h1>Set up your admin</h1><p>Create the login for the Santana Team website. You need the one-time install code configured privately on the server.</p>';
     if ($err) echo '<p class="msg err">' . h($err) . '</p>';
     echo '<form method="post">' . csrf_field()
        . field('Install code', '<input name="code" required autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX">')
